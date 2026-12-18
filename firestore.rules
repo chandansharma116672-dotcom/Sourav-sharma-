@@ -1,0 +1,220 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email_verified == true && request.auth.token.email == 'chandansharma116672@gmail.com')
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.preferredTheme in ['DARK', 'LIGHT', 'SYSTEM'] &&
+             data.monthlyTargetTokens is int && data.monthlyTargetTokens >= 1000 && data.monthlyTargetTokens <= 100000000000 &&
+             data.dailyTokenLimit is int && data.dailyTokenLimit >= 1000 && data.dailyTokenLimit <= 1000000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.moduleId is string && data.moduleId.size() >= 1 && data.moduleId.size() <= 40 &&
+             data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 40 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 100000 &&
+             data.totalTokens is int && data.totalTokens >= 0 && data.totalTokens <= 1000000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId, conversationId) {
+      return data.userId is string && data.userId == userId &&
+             data.conversationId is string && data.conversationId == conversationId &&
+             data.role in ['USER', 'ASSISTANT', 'SYSTEM'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 50000 &&
+             data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 40 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+             data.inputTokens is int && data.inputTokens >= 0 && data.inputTokens <= 10000000 &&
+             data.outputTokens is int && data.outputTokens >= 0 && data.outputTokens <= 10000000 &&
+             (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 200)) &&
+             (!('attachmentMime' in data) || (data.attachmentMime is string && data.attachmentMime.size() <= 100)) &&
+             data.errorFlag is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTokenLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 40 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+             data.moduleId is string && data.moduleId.size() >= 1 && data.moduleId.size() <= 40 &&
+             data.inputTokens is int && data.inputTokens >= 0 && data.inputTokens <= 10000000 &&
+             data.outputTokens is int && data.outputTokens >= 0 && data.outputTokens <= 10000000 &&
+             (data.estimatedCostUsd is float || data.estimatedCostUsd is int) && data.estimatedCostUsd >= 0 &&
+             data.dayKey is string && data.dayKey.size() == 10 &&
+             data.monthKey is string && data.monthKey.size() == 7 &&
+             data.status in ['SUCCESS', 'FALLBACK', 'ERROR'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidErrorLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 40 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+             data.errorCode is string && data.errorCode.size() >= 1 && data.errorCode.size() <= 60 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAdminConfig(data) {
+      return data.monthlyCapacityTarget is int && data.monthlyCapacityTarget >= 1000 && data.monthlyCapacityTarget <= 100000000000 &&
+             data.globalDailyLimit is int && data.globalDailyLimit >= 1000 && data.globalDailyLimit <= 10000000000 &&
+             data.autoFallbackEnabled is bool &&
+             data.geminiEnabled is bool &&
+             data.claudeEnabled is bool &&
+             data.openaiEnabled is bool &&
+             data.customProviderEnabled is bool &&
+             data.maintenanceMode is bool &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminRole(data, adminUid) {
+      return data.userId is string && data.userId == adminUid &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.grantedAt is timestamp && data.grantedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'preferredTheme', 'monthlyTargetTokens', 'dailyTokenLimit', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredTheme', 'monthlyTargetTokens', 'dailyTokenLimit', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) && (isOwner(userId) || isAdmin()) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredTheme', 'monthlyTargetTokens', 'dailyTokenLimit', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /conversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(conversationId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'moduleId', 'providerId', 'modelId', 'lastMessagePreview', 'messageCount', 'totalTokens', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'moduleId', 'providerId', 'modelId', 'lastMessagePreview', 'messageCount', 'totalTokens', 'createdAt', 'updatedAt']) &&
+                         isValidConversation(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(conversationId) && (isOwner(userId) || isAdmin()) &&
+                         isValidConversation(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'moduleId', 'providerId', 'modelId', 'lastMessagePreview', 'messageCount', 'totalTokens', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(conversationId) && (isOwner(userId) || isAdmin());
+
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+          allow list: if isValidId(userId) && isValidId(conversationId) && (isOwner(userId) || isAdmin());
+
+          allow create: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId) &&
+                           incoming().keys().hasAll(['userId', 'conversationId', 'role', 'content', 'providerId', 'modelId', 'inputTokens', 'outputTokens', 'errorFlag', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'conversationId', 'role', 'content', 'providerId', 'modelId', 'inputTokens', 'outputTokens', 'attachmentName', 'attachmentMime', 'errorFlag', 'createdAt']) &&
+                           isValidChatMessage(incoming(), userId, conversationId);
+
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        }
+      }
+
+      match /token_logs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(logId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'providerId', 'modelId', 'moduleId', 'inputTokens', 'outputTokens', 'estimatedCostUsd', 'dayKey', 'monthKey', 'status', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'providerId', 'modelId', 'moduleId', 'inputTokens', 'outputTokens', 'estimatedCostUsd', 'dayKey', 'monthKey', 'status', 'createdAt']) &&
+                         isValidTokenLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isAdmin();
+      }
+
+      match /error_logs/{errorId} {
+        allow get: if isValidId(userId) && isValidId(errorId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(errorId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'providerId', 'modelId', 'errorCode', 'message', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'providerId', 'modelId', 'errorCode', 'message', 'createdAt']) &&
+                         isValidErrorLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(errorId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /admin_config/{configId} {
+      allow get: if isValidId(configId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(configId) && isAdmin() &&
+                       incoming().keys().hasAll(['monthlyCapacityTarget', 'globalDailyLimit', 'autoFallbackEnabled', 'geminiEnabled', 'claudeEnabled', 'openaiEnabled', 'customProviderEnabled', 'maintenanceMode', 'updatedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['monthlyCapacityTarget', 'globalDailyLimit', 'autoFallbackEnabled', 'geminiEnabled', 'claudeEnabled', 'openaiEnabled', 'customProviderEnabled', 'maintenanceMode', 'updatedBy', 'updatedAt']) &&
+                       isValidAdminConfig(incoming());
+
+      allow update: if isValidId(configId) && isAdmin() &&
+                       isValidAdminConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['monthlyCapacityTarget', 'globalDailyLimit', 'autoFallbackEnabled', 'geminiEnabled', 'claudeEnabled', 'openaiEnabled', 'customProviderEnabled', 'maintenanceMode', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(adminUid) && isAdmin() &&
+                       incoming().keys().hasAll(['userId', 'email', 'grantedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'grantedAt']) &&
+                       isValidAdminRole(incoming(), adminUid);
+
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+  }
+}

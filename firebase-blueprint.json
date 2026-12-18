@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, theme preference, and token quota configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address." },
+        "preferredTheme": { "type": "string", "enum": ["DARK", "LIGHT", "SYSTEM"] },
+        "monthlyTargetTokens": { "type": "integer", "description": "Configured monthly token capacity target." },
+        "dailyTokenLimit": { "type": "integer", "description": "User daily token safety limit." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "displayName", "email", "preferredTheme", "monthlyTargetTokens", "dailyTokenLimit", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "AI chat or specialized module conversation thread owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "modelId": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "totalTokens": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "moduleId", "providerId", "modelId", "lastMessagePreview", "messageCount", "totalTokens", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a user conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT", "SYSTEM"] },
+        "content": { "type": "string" },
+        "providerId": { "type": "string" },
+        "modelId": { "type": "string" },
+        "inputTokens": { "type": "integer" },
+        "outputTokens": { "type": "integer" },
+        "attachmentName": { "type": "string" },
+        "attachmentMime": { "type": "string" },
+        "errorFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "conversationId", "role", "content", "providerId", "modelId", "inputTokens", "outputTokens", "errorFlag", "createdAt"]
+    },
+    "TokenLog": {
+      "title": "TokenLog",
+      "description": "Genuine token usage ledger entry recorded after an AI request completes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "modelId": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "inputTokens": { "type": "integer" },
+        "outputTokens": { "type": "integer" },
+        "estimatedCostUsd": { "type": "number" },
+        "dayKey": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUCCESS", "FALLBACK", "ERROR"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "providerId", "modelId", "moduleId", "inputTokens", "outputTokens", "estimatedCostUsd", "dayKey", "monthKey", "status", "createdAt"]
+    },
+    "ErrorLog": {
+      "title": "ErrorLog",
+      "description": "API or provider error event for diagnostics and admin monitoring.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "modelId": { "type": "string" },
+        "errorCode": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "providerId", "modelId", "errorCode", "message", "createdAt"]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Admin-managed platform capacity, rate limits, and provider enablement settings.",
+      "type": "object",
+      "properties": {
+        "monthlyCapacityTarget": { "type": "integer" },
+        "globalDailyLimit": { "type": "integer" },
+        "autoFallbackEnabled": { "type": "boolean" },
+        "geminiEnabled": { "type": "boolean" },
+        "claudeEnabled": { "type": "boolean" },
+        "openaiEnabled": { "type": "boolean" },
+        "customProviderEnabled": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["monthlyCapacityTarget", "globalDailyLimit", "autoFallbackEnabled", "geminiEnabled", "claudeEnabled", "openaiEnabled", "customProviderEnabled", "maintenanceMode", "updatedBy", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Granted administrator entry keyed by UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and personal quota preferences."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User conversation threads."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user conversation."
+    },
+    "/users/{userId}/token_logs/{logId}": {
+      "schema": { "$ref": "#/entities/TokenLog" },
+      "description": "User token consumption ledger."
+    },
+    "/users/{userId}/error_logs/{errorId}": {
+      "schema": { "$ref": "#/entities/ErrorLog" },
+      "description": "User provider error logs."
+    },
+    "/admin_config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Platform-wide administrator configuration."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Authorized administrator registry."
+    }
+  }
+}
